@@ -30,28 +30,25 @@ text_sensor:
 sensor:
   - platform: uptime
     name: Uptime
+  # Onboard electret mic + amp on ADC3 (P23): envelope-like, ~3 in silence, rises with sound.
+  # Peak of 20 readings (50ms apart) once a second. Raw ADC counts, uncalibrated; the "V" unit is not meaningful.
+  - platform: adc
+    pin: ADC3
+    name: Sound Level
+    raw: true
+    update_interval: 50ms
+    filters:
+      - max:
+          window_size: 20
+          send_every: 20
 
-## seems to work, nfi what it's measuring
-#  - platform: adc
-#    pin: ADC3
-#    name: unknown_adc
-#    raw: true
-#    update_interval: 30s
-
-# # Maybe not a reciever - with dump all there's nothing in the logs
-# remote_receiver:
-#   pin:
-#     number: P23 #ADC3
-#     #inverted: true
-#     mode: INPUT_PULLUP
-#   dump: all
-
-## logger must not be using serial port (tx/rx pins)
-# uart:
-#   rx_pin: GPIO10
-#   tx_pin: GPIO11
-#   baud_rate: 9600
-# tuya:
+# Onboard 433.92MHz superhet receiver (fixed-tune, receive-only) outputs on P24.
+# idle 4ms ends each frame at the ~10ms sync gap; the 10ms default let repeats run together and overflow.
+remote_receiver:
+  id: rf_rx
+  pin: P24
+  idle: 4ms
+  filter: 100us
 
 output:
   - platform: libretiny_pwm
