@@ -70,21 +70,25 @@ sx127x:
   pa_pin: BOOST
   pa_power: 17
 
-#remote_receiver:
-#  id: rx_id
-#  pin:
-#    number: GPIO32
-#    mode:
-#      input: true
-#      output: true
-#      pullup: true
-#      open_drain: true
-#    allow_other_uses: true
-#  #filter: 250us # defaults to 50us
-#  #idle: 2000us
-#  #buffer_size: 100000b
-#  #memory_blocks: 3 #8
-#  dump: all
+remote_receiver:
+  id: rx_id
+  pin:
+    number: GPIO32
+    mode:
+      input: true
+      output: true
+      pullup: true
+      open_drain: true
+    allow_other_uses: true
+  # HAIR receiver timing: 80ms idle keeps a whole press in one capture.
+  # Original ESP32 shares 512 RMT symbols b/t RX and TX: 384 here + TX default 64.
+  filter: 100us
+  clock_resolution: 400000
+  idle: 80ms
+  receive_symbols: 384
+  rmt_symbols: 384
+  filter_symbols: 10
+  #dump: all
 ##  dump:
 ##    - rc_switch
 ##    - raw
@@ -98,7 +102,7 @@ remote_transmitter:
       output: true
       pullup: true
       open_drain: true
-  #  allow_other_uses: true   # needs to be off w/ receiver commented(off)
+    allow_other_uses: true
   eot_level: false
   carrier_duty_percent: 100%
   on_transmit:
@@ -112,27 +116,38 @@ remote_transmitter:
       - lambda: 'id(tx_id)->digital_write(true);'
       - sx127x.set_mode_rx
 
-button:
-  - platform: template
-    name: living_room_belkin_pwr_on
-    on_press:
-      then:
-        - remote_transmitter.transmit_rc_switch_raw:
-            code: '010101010101010101010111'
-            protocol: 1
-            repeat:
-              times: 4
-              wait_time: 0s
-  - platform: template
-    name: living_room_belkin_pwr_off
-    on_press:
-      then:
-        - remote_transmitter.transmit_rc_switch_raw:
-            code: '010101010101010101010100'
-            protocol: 1
-            repeat:
-              times: 4
-              wait_time: 0s
+radio_frequency:
+  - platform: ir_rf_proxy
+    name: 433MHz RF Transmitter
+    frequency: 433.92MHz   # label only; sx127x is fixed at 433.92
+    remote_transmitter_id: tx_id
+  - platform: ir_rf_proxy
+    name: 433MHz RF Receiver
+    frequency: 433.92MHz
+    remote_receiver_id: rx_id
+
+# replaced by HAIR device "Living room Belkin power strip"
+#button:
+#  - platform: template
+#    name: living_room_belkin_pwr_on
+#    on_press:
+#      then:
+#        - remote_transmitter.transmit_rc_switch_raw:
+#            code: '010101010101010101010111'
+#            protocol: 1
+#            repeat:
+#              times: 4
+#              wait_time: 0s
+#  - platform: template
+#    name: living_room_belkin_pwr_off
+#    on_press:
+#      then:
+#        - remote_transmitter.transmit_rc_switch_raw:
+#            code: '010101010101010101010100'
+#            protocol: 1
+#            repeat:
+#              times: 4
+#              wait_time: 0s
 
 # I2C for OLED
 i2c:
