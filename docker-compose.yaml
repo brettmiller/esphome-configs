@@ -1,10 +1,10 @@
 # To run esphome via Docker:
-# docker run --rm -v "${PWD}/config":/config -it esphome/esphome <COMMAND> config/<DEVICE_CONFIG>.yaml
-# 
-# Run the dashboard
-# docker run --rm -p 6052:6052 -e ESPHOME_DASHBOARD_USE_PING=true -v "${PWD}":/config -it esphome/esphome
+# docker run --pull=always --rm -v "${PWD}/config":/config -it esphome/esphome <COMMAND> config/<DEVICE_CONFIG>.yaml
 #
-
+# Run the dashboard
+# docker run --pull=always --rm -p 6052:6052 -e ESPHOME_DASHBOARD_USE_PING=true -v "${PWD}":/config -it esphome/esphome
+#
+---
 #version: '3'
 services:
   esphome:
