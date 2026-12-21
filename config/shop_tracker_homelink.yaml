@@ -11,15 +11,15 @@ packages:
 
 esphome:
   on_boot:
-    # Advertise the CC1101's full tunable range to HA/HAIR; YAML `frequency:`
-    # only takes one value. Gaps (348-387, 464-779) are refused on-device below.
-    - priority: 600
-      then:
-        - lambda: |-
-            id(rf_tx_entity).get_traits().set_frequency_min_hz(300000000);
-            id(rf_tx_entity).get_traits().set_frequency_max_hz(928000000);
-            id(rf_rx_entity).get_traits().set_frequency_min_hz(300000000);
-            id(rf_rx_entity).get_traits().set_frequency_max_hz(928000000);
+    # Not needed at a single frequency. Told HA/HAIR the radio could use
+    # 300-928 MHz, since the YAML `frequency:` option only takes one value.
+    #- priority: 600
+    #  then:
+    #    - lambda: |-
+    #        id(rf_tx_entity).get_traits().set_frequency_min_hz(300000000);
+    #        id(rf_tx_entity).get_traits().set_frequency_max_hz(928000000);
+    #        id(rf_rx_entity).get_traits().set_frequency_min_hz(300000000);
+    #        id(rf_rx_entity).get_traits().set_frequency_max_hz(928000000);
     - then:
       - delay: 2s
       - light.turn_on:
@@ -43,7 +43,7 @@ spi:
 cc1101:
   id: rf_radio
   cs_pin: GPIO4     # D3
-  frequency: 315MHz
+  frequency: 433.92MHz
   modulation_type: ASK/OOK
   output_power: 10  # max +10 dBm
 
@@ -109,47 +109,56 @@ remote_transmitter:
   carrier_duty_percent: 100%
   on_transmit:
     then:
-      - if:
-          condition:
-            lambda: "return id(tx_refused);"
-          then:
-            - cc1101.set_idle: rf_radio   # keep off the air for a refused send
-          else:
-            - cc1101.begin_tx: rf_radio
+      - cc1101.begin_tx: rf_radio
+      # Not needed at a single frequency. Kept the radio from transmitting when
+      # on_control refused a frequency.
+      #- if:
+      #    condition:
+      #      lambda: "return id(tx_refused);"
+      #    then:
+      #      - cc1101.set_idle: rf_radio   # keep off the air for a refused send
+      #    else:
+      #      - cc1101.begin_tx: rf_radio
   on_complete:
     then:
-      - cc1101.set_frequency:
-          id: rf_radio
-          value: !lambda "return id(listen_frequency).state * 1000000.0f;"
+      # Not needed at a single frequency. Tuned the radio back to listen_frequency
+      # after sending on a different one.
+      #- cc1101.set_frequency:
+      #    id: rf_radio
+      #    value: !lambda "return id(listen_frequency).state * 1000000.0f;"
       - cc1101.begin_rx: rf_radio
 
-globals:
-  - id: tx_refused
-    type: bool
-    initial_value: "false"
+# Not needed at a single frequency. on_control set this when it refused a
+# frequency, telling on_transmit not to transmit.
+#globals:
+#  - id: tx_refused
+#    type: bool
+#    initial_value: "false"
 
-number:
-  # Receiver listens on one frequency at a time; HAIR shows this on the receiver pill.
-  - platform: template
-    id: listen_frequency
-    name: Listen frequency
-    unit_of_measurement: MHz
-    mode: box
-    min_value: 300
-    max_value: 928
-    step: 0.005
-    initial_value: 315
-    optimistic: false
-    set_action:
-      - lambda: |-
-          if ((x > 348.0f && x < 387.0f) || (x > 464.0f && x < 779.0f)) {
-            ESP_LOGW("listen", "Refused %.3f MHz: CC1101 can't tune 348-387 or 464-779 MHz", x);
-            id(listen_frequency).publish_state(id(listen_frequency).state);
-            return;
-          }
-          id(rf_radio).set_frequency(x * 1000000.0f);
-          id(rf_radio).begin_rx();
-          id(listen_frequency).publish_state(x);
+# Not needed at a single frequency. Let the receive frequency be changed from
+# HA (300-928 MHz, except 348-387 and 464-779 which the CC1101 can't tune).
+# The receiver now stays on the cc1101 `frequency:` above.
+#number:
+#  - platform: template
+#    id: listen_frequency
+#    name: Listen frequency
+#    unit_of_measurement: MHz
+#    mode: box
+#    min_value: 300
+#    max_value: 928
+#    step: 0.005
+#    initial_value: 433.92
+#    optimistic: false
+#    set_action:
+#      - lambda: |-
+#          if ((x > 348.0f && x < 387.0f) || (x > 464.0f && x < 779.0f)) {
+#            ESP_LOGW("listen", "Refused %.3f MHz: CC1101 can't tune 348-387 or 464-779 MHz", x);
+#            id(listen_frequency).publish_state(id(listen_frequency).state);
+#            return;
+#          }
+#          id(rf_radio).set_frequency(x * 1000000.0f);
+#          id(rf_radio).begin_rx();
+#          id(listen_frequency).publish_state(x);
 
 # RF proxy
 radio_frequency:
@@ -157,23 +166,24 @@ radio_frequency:
     id: rf_tx_entity
     name: RF Transmitter
     remote_transmitter_id: rf_tx
-    frequency: 315MHz   # required to declare a frequency; on_boot widens to 300-928
-    # Retune to the frequency HAIR asks for; on_complete returns to listen_frequency.
-    on_control:
-      - lambda: |-
-          id(tx_refused) = false;
-          if (!x.get_frequency().has_value() || *x.get_frequency() == 0) return;
-          const float mhz = *x.get_frequency() / 1000000.0f;
-          if ((mhz > 348.0f && mhz < 387.0f) || (mhz > 464.0f && mhz < 779.0f)) {
-            ESP_LOGW("send", "Refused %.3f MHz: CC1101 can't tune 348-387 or 464-779 MHz", mhz);
-            id(tx_refused) = true;
-            return;
-          }
-          id(rf_radio).set_frequency(*x.get_frequency());
+    frequency: 433.92MHz
+    # Not needed at a single frequency. When HAIR sent on a different frequency,
+    # this tuned the radio to it, or refused frequencies the CC1101 can't tune.
+    #on_control:
+    #  - lambda: |-
+    #      id(tx_refused) = false;
+    #      if (!x.get_frequency().has_value() || *x.get_frequency() == 0) return;
+    #      const float mhz = *x.get_frequency() / 1000000.0f;
+    #      if ((mhz > 348.0f && mhz < 387.0f) || (mhz > 464.0f && mhz < 779.0f)) {
+    #        ESP_LOGW("send", "Refused %.3f MHz: CC1101 can't tune 348-387 or 464-779 MHz", mhz);
+    #        id(tx_refused) = true;
+    #        return;
+    #      }
+    #      id(rf_radio).set_frequency(*x.get_frequency());
   - platform: ir_rf_proxy
     id: rf_rx_entity
     name: RF Receiver
-    frequency: 315MHz
+    frequency: 433.92MHz
     remote_receiver_id: rf_rx
 
 #binary_sensor:
